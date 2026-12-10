@@ -1,0 +1,104 @@
+# Release Radar — Codegeist 2026 entry
+# Category: Apps for Software Teams
+# Bonus prizes targeted: Best Agents (rovo:agent) + Best app with Atlassian MCP (rovo:mcp)
+#
+# NOTE ON app.id: this is a placeholder UUID in the correct ARI format so the
+# manifest passes local validation. The first time the owner runs
+# `forge register` (after `forge login` with their Atlassian account), Forge
+# replaces it with the real registered app id. Do NOT deploy with this id.
+modules:
+  jira:projectPage:
+    - key: release-radar-page
+      title: Release Radar
+      description: >
+        Is this release actually ready to ship? Release Radar pulls the
+        connected context for a Jira version — issue status, linked Confluence
+        decisions and Bitbucket pull requests — and turns it into one
+        readiness score with the exact blockers listed.
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      layout: basic
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: get-release-readiness-fn
+      handler: actions.getReleaseReadiness
+    - key: list-release-blockers-fn
+      handler: actions.listReleaseBlockers
+  action:
+    - key: get-release-readiness
+      name: Get release readiness
+      function: get-release-readiness-fn
+      actionVerb: GET
+      description: >
+        Returns the readiness score (0-100), band (Ready / At risk /
+        Not ready) and the top risk flags for a Jira project version,
+        computed from issue status, linked Confluence decisions and
+        Bitbucket pull request state.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. ATLAS
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: The name of the Jira version / release, e.g. 2.4.0
+    - key: list-release-blockers
+      name: List release blockers
+      function: list-release-blockers-fn
+      actionVerb: GET
+      description: >
+        Lists every concrete blocker for a Jira project version: open
+        blocking issues, unmerged pull requests, stale issues and issues
+        missing acceptance criteria.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. ATLAS
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: The name of the Jira version / release, e.g. 2.4.0
+  rovo:agent:
+    - key: release-radar-agent
+      name: "Release Radar"
+      description: >
+        Ask whether a release is ready to ship. I check the version's
+        issues, linked decisions and pull requests, then give you a
+        readiness score and the exact blockers.
+      prompt: resource:agent-resources;prompts/agent-prompt.txt
+      conversationStarters:
+        - Is version 2.4.0 ready to ship?
+        - What is blocking our next release?
+        - Which issues in this release have no reviewer?
+      actions:
+        - get-release-readiness
+        - list-release-blockers
+  rovo:mcp:
+    - key: release-radar-mcp
+      name: "Release Radar MCP"
+      tools:
+        - get-release-readiness
+        - list-release-blockers
+permissions:
+  scopes:
+    - read:jira-work
+    - read:confluence-content.all
+    - storage:app
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-resources
+    path: resource/agent
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/d9763f83-1210-4792-94f0-88dc9e0cb56a
